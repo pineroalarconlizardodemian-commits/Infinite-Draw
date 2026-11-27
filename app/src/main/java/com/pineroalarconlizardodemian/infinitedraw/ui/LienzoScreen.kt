@@ -85,57 +85,17 @@ fun LienzoScreen(
                     }
                 },
                 actions = {
-                    // Contenedor relativo para el botón y su flechita
-                    Box {
-                        IconButton(onClick = { 
-                            modoMano = !modoMano 
-                            if (modoMano) modoBorrador = false
-                            mostrarTutorial = false 
-                        }) {
-                            Icon(
-                                imageVector = if (modoMano) Icons.Default.PanTool else Icons.Default.Edit,
-                                contentDescription = "Alternar Mano/Lápiz",
-                                tint = if (modoMano) MaterialTheme.colorScheme.primary else Color.Unspecified
-                            )
-                        }
-                        
-                        // Tutorial flotante más pequeño y con flechita
-                        if (mostrarTutorial) {
-                            Card(
-                                modifier = Modifier
-                                    .padding(top = 48.dp, end = 8.dp)
-                                    .width(140.dp), // Más angosto
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(8.dp),
-                                    horizontalAlignment = Alignment.End
-                                ) {
-                                    // Flechita apuntando hacia arriba
-                                    Text(
-                                        text = "⬆️",
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                                        modifier = Modifier.padding(end = 4.dp)
-                                    )
-                                    Text(
-                                        "Lápiz: dibujar. Mano: mover y zoom.",
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                                        textAlign = TextAlign.End,
-                                        lineHeight = 12.sp
-                                    )
-                                    TextButton(
-                                        onClick = { mostrarTutorial = false },
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.height(24.dp)
-                                    ) {
-                                        Text("Entendido", fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        }
+                    // Solo dejamos el botón del lápiz/mano limpio aquí
+                    IconButton(onClick = { 
+                        modoMano = !modoMano 
+                        if (modoMano) modoBorrador = false
+                        mostrarTutorial = false 
+                    }) {
+                        Icon(
+                            imageVector = if (modoMano) Icons.Default.PanTool else Icons.Default.Edit,
+                            contentDescription = "Alternar Mano/Lápiz",
+                            tint = if (modoMano) MaterialTheme.colorScheme.primary else Color.Unspecified
+                        )
                     }
                 }
             )
@@ -154,7 +114,7 @@ fun LienzoScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(16.dp)
+                    .padding(top = 16.dp, end = 16.dp) // Los subimos un poquito
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(50))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -167,6 +127,45 @@ fun LienzoScreen(
                 }
                 IconButton(onClick = { borrarTodo() }, enabled = trazos.isNotEmpty()) {
                     Icon(Icons.Default.Delete, contentDescription = "Borrar todo", tint = if (trazos.isNotEmpty()) Color.Red else Color.Gray)
+                }
+            }
+
+            // EL TUTORIAL AHORA FLOTA AQUÍ, ABAJO DE LOS BOTONES
+            if (mostrarTutorial) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        // El padding top de 80.dp lo empuja justo debajo de la barra de botones
+                        .padding(top = 80.dp, end = 16.dp) 
+                        .width(160.dp), 
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalAlignment = Alignment.End // Alineado a la derecha para que la flecha apunte al lápiz
+                    ) {
+                        Text(
+                            text = "↗️",
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                        Text(
+                            "Lápiz: dibujar.\nMano: mover y zoom.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            textAlign = TextAlign.End,
+                            lineHeight = 14.sp
+                        )
+                        TextButton(
+                            onClick = { mostrarTutorial = false },
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.height(24.dp)
+                        ) {
+                            Text("Entendido", fontSize = 10.sp)
+                        }
+                    }
                 }
             }
 
