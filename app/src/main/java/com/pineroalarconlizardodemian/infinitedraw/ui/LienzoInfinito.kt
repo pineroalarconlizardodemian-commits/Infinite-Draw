@@ -22,7 +22,7 @@ fun LienzoInfinito(
     onNuevoTrazo: (Trazo) -> Unit,
     colorActual: Int,
     grosorActual: Float,
-    modoMano: Boolean // <-- NUEVA VARIABLE
+    modoMano: Boolean
 ) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     var scale by remember { mutableStateOf(1f) }
@@ -31,29 +31,29 @@ fun LienzoInfinito(
     Canvas(
         modifier = Modifier
             .fillMaxSize()
-            // Gestos de cámara (zoom y arrastre). Siempre activos con 2 dedos.
+            // 1. Zoom y arrastre SIEMPRE con dos dedos
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     scale = (scale * zoom).coerceIn(0.05f, 100f)
                     offset += pan
                 }
             }
-            // Gestos de dibujo o movimiento con 1 dedo
+            // 2. Dibujo o movimiento con UN dedo
             .pointerInput(colorActual, grosorActual, modoMano) {
                 if (modoMano) {
-                    // MODO MANO: Arrastrar con 1 dedo
+                    // MODO MANO: Mover la hoja con un dedo
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         offset += dragAmount
                     }
                 } else {
-                    // MODO LÁPIZ: Dibujar con 1 dedo
+                    // MODO LÁPIZ: Dibujar con un dedo
                     detectDragGestures(
                         onDragStart = { pos ->
                             trazoEnCurso = listOf(pantallaAMundo(pos, offset, scale))
                         },
                         onDrag = { change, _ ->
-                            change.consume()
+                            change.consume() // Evita que la hoja se mueva mientras dibuja
                             trazoEnCurso = trazoEnCurso + pantallaAMundo(change.position, offset, scale)
                         },
                         onDragEnd = {
