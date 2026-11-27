@@ -1,11 +1,10 @@
 package com.pineroalarconlizardodemian.infinitedraw.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pineroalarconlizardodemian.infinitedraw.data.HojaRepository
 import com.pineroalarconlizardodemian.infinitedraw.model.Hoja
+import com.pineroalarconlizardodemian.infinitedraw.model.Trazo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,20 +24,58 @@ fun LienzoScreen(
     onSalir: () -> Unit
 ) {
     val hojaInicial = remember { repo.cargar(hojaId) ?: Hoja(id = hojaId) }
-    var trazos by remember { mutableStateOf(hojaInicial.trazos) }
-    var colorActual by remember { mutableStateOf(0xFF000000.toInt()) }
     
-    // Grosores separados para lápiz y borrador
+    // Estados para los trazos y el historial (Deshacer/Rehacer)
+    var trazos by remember { mutableStateOf(hojaInicial.trazos) }
+    var historialDeshacer by remember { mutableStateOf(listOf<List<Trazo>>()) }
+    var historialRehacer by remember { mutableStateOf(listOf<List<Trazo>>()) }
+
+    var colorActual by remember { mutableStateOf(0xFF000000.toInt()) }
     var grosorLapiz by remember { mutableStateOf(6f) }
     var grosorBorrador by remember { mutableStateOf(30f) }
     
-    // Estados de herramientas
     var modoMano by remember { mutableStateOf(false) }
     var modoBorrador by remember { mutableStateOf(false) }
+
+    // Estado para mostrar el tutorial la primera vez
+    var mostrarTutorial by remember { mutableStateOf(true) }
 
     fun guardarYSalir() {
         repo.guardar(hojaInicial.copy(trazos = trazos))
         onSalir()
+    }
+
+    // Función para añadir un trazo nuevo guardando el historial
+    fun agregarTrazo(nuevoTrazo: Trazo) {
+        historialDeshacer = historialDeshacer + listOf(trazos)
+        historialRehacer = emptyList() // Al dibujar algo nuevo, se borra el rehacer
+        trazos = trazos + nuevoTrazo
+    }
+
+    fun deshacer() {
+        if (historialDeshacer.isNotEmpty()) {
+            val anterior = historialDeshacer.last()
+            historialRehacer = historialRehacer + listOf(trazos)
+            trazos = anterior
+            historialDeshacer = historialDeshacer.dropLast(1)
+        }
+    }
+
+    fun rehacer() {
+        if (historialRehacer.isNotEmpty()) {
+            val siguiente = historialRehacer.last()
+            historialDeshacer = historialDeshacer + listOf(trazos)
+            trazos = siguiente
+            historialRehacer = historialRehacer.dropLast(1)
+        }
+    }
+
+    fun borrarTodo() {
+        if (trazos.isNotEmpty()) {
+            historialDeshacer = historialDeshacer + listOf(trazos)
+            historialRehacer = emptyList()
+            trazos = emptyList()
+        }
     }
 
     Scaffold(
@@ -50,16 +88,43 @@ fun LienzoScreen(
                     }
                 },
                 actions = {
-                    // Botón para cambiar entre Lápiz y Mano
-                    IconButton(onClick = { 
-                        modoMano = !modoMano 
-                        if (modoMano) modoBorrador = false 
-                    }) {
-                        Icon(
-                            imageVector = if (modoMano) Icons.Default.PanTool else Icons.Default.Edit,
-                            contentDescription = "Alternar Mano/Lápiz",
-                            tint = if (modoMano) MaterialTheme.colorScheme.primary else Color.Unspecified
-                        )
+                    // Botón Lápiz / Mano con tutorial integrado
+                    Box {
+                        IconButton(onClick = { 
+                            modoMano = !modoMano 
+                            if (modoMano) modoBorrador = false
+                            mostrarTutorial = false // Al tocarlo, el tutorial desaparece
+                        }) {
+                            Icon(
+                                imageVector = if (modoMano) Icons.Default.PanTool else Icons.Default.Edit,
+                                contentDescription = "Alternar Mano/Lápiz",
+                                tint = if (modoMano) MaterialTheme.colorScheme.primary else Color.Unspecified
+                            )
+                        }
+                        
+                        // Tutorial flotante
+                        if (mostrarTutorial) {
+                            Card(
+                                modifier = Modifier
+                                    .padding(top = 48.dp, end = 8.dp)
+                                    .width(200.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        "💡 Toca el lápiz para activar el modo Mano. Arrastra con un dedo para moverte y usa dos dedos para hacer zoom.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.inverseOnSurface
+                                    )
+                                    TextButton(
+                                        onClick = { mostrarTutorial = false },
+                                        modifier = Modifier.align(Alignment.End)
+                                    ) {
+                                        Text("Entendido", fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             )
@@ -68,12 +133,31 @@ fun LienzoScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             LienzoInfinito(
                 trazos = trazos,
-                onNuevoTrazo = { trazos = trazos + it },
-                // Si estamos en modo borrador, pintamos con blanco
+                onNuevoTrazo = { agregarTrazo(it) },
                 colorActual = if (modoBorrador) 0xFFFFFFFF.toInt() else colorActual,
                 grosorActual = if (modoBorrador) grosorBorrador else grosorLapiz,
                 modoMano = modoMano
             )
+
+            // Botones de acción (Deshacer, Rehacer, Borrar Todo) flotando arriba a la derecha
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(50))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = { deshacer() }, enabled = historialDeshacer.isNotEmpty()) {
+                    Icon(Icons.Default.Undo, contentDescription = "Deshacer", tint = if (historialDeshacer.isNotEmpty()) Color.Black else Color.Gray)
+                }
+                IconButton(onClick = { rehacer() }, enabled = historialRehacer.isNotEmpty()) {
+                    Icon(Icons.Default.Redo, contentDescription = "Rehacer", tint = if (historialRehacer.isNotEmpty()) Color.Black else Color.Gray)
+                }
+                IconButton(onClick = { borrarTodo() }, enabled = trazos.isNotEmpty()) {
+                    Icon(Icons.Default.Delete, contentDescription = "Borrar todo", tint = if (trazos.isNotEmpty()) Color.Red else Color.Gray)
+                }
+            }
 
             // Barra inferior
             Row(
@@ -84,12 +168,10 @@ fun LienzoScreen(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // COLUMNA IZQUIERDA: Borrador arriba de la rueda
                 Column(
                     horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Botón de Borrador con icono real
                     Button(
                         onClick = { 
                             modoBorrador = !modoBorrador 
@@ -123,7 +205,6 @@ fun LienzoScreen(
                     )
                 }
 
-                // CENTRO: Hex
                 if (!modoBorrador) {
                     HexColorField(
                         colorActual = colorActual,
@@ -136,7 +217,6 @@ fun LienzoScreen(
                     Spacer(modifier = Modifier.width(130.dp))
                 }
 
-                // DERECHA: Grosor
                 Column(horizontalAlignment = Alignment.End) {
                     val valorActual = if (modoBorrador) grosorBorrador else grosorLapiz
                     Text(
