@@ -1,6 +1,7 @@
 package com.pineroalarconlizardodemian.infinitedraw.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -20,7 +21,8 @@ fun LienzoInfinito(
     trazos: List<Trazo>,
     onNuevoTrazo: (Trazo) -> Unit,
     colorActual: Int,
-    grosorActual: Float
+    grosorActual: Float,
+    modoMano: Boolean // <-- NUEVA VARIABLE
 ) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     var scale by remember { mutableStateOf(1f) }
@@ -29,40 +31,39 @@ fun LienzoInfinito(
     Canvas(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(colorActual, grosorActual) {
-                // Este gestor unificado nos permite dibujar con 1 dedo y hacer zoom con 2
-                detectTransformGestures { centroid, pan, zoom, _ ->
-                    if (zoom != 1f || pan != Offset.Zero) {
-                        // Si hay zoom o movimiento, movemos la cámara
-                        scale = (scale * zoom).coerceIn(0.05f, 100f)
-                        offset += pan
-                    }
+            // Gestos de cámara (zoom y arrastre). Siempre activos con 2 dedos.
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scale = (scale * zoom).coerceIn(0.05f, 100f)
+                    offset += pan
                 }
             }
-            .pointerInput(colorActual, grosorActual) {
-                // Este gestor es para dibujar, pero solo reacciona si hay un solo dedo
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.size == 1) {
-                            val change = event.changes[0]
-                            if (change.pressed) {
-                                if (trazoEnCurso.isEmpty()) {
-                                    trazoEnCurso = listOf(pantallaAMundo(change.position, offset, scale))
-                                } else {
-                                    trazoEnCurso = trazoEnCurso + pantallaAMundo(change.position, offset, scale)
-                                }
-                            } else if (!change.pressed && trazoEnCurso.isNotEmpty()) {
-                                if (trazoEnCurso.size > 1) {
-                                    onNuevoTrazo(Trazo(trazoEnCurso, colorActual, grosorActual))
-                                }
-                                trazoEnCurso = emptyList()
-                            }
-                        } else if (event.changes.size > 1) {
-                            // Si hay más de un dedo, cancelamos el trazo actual para no dejar líneas raras
-                            trazoEnCurso = emptyList()
-                        }
+            // Gestos de dibujo o movimiento con 1 dedo
+            .pointerInput(colorActual, grosorActual, modoMano) {
+                if (modoMano) {
+                    // MODO MANO: Arrastrar con 1 dedo
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        offset += dragAmount
                     }
+                } else {
+                    // MODO LÁPIZ: Dibujar con 1 dedo
+                    detectDragGestures(
+                        onDragStart = { pos ->
+                            trazoEnCurso = listOf(pantallaAMundo(pos, offset, scale))
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            trazoEnCurso = trazoEnCurso + pantallaAMundo(change.position, offset, scale)
+                        },
+                        onDragEnd = {
+                            if (trazoEnCurso.size > 1) {
+                                onNuevoTrazo(Trazo(trazoEnCurso, colorActual, grosorActual))
+                            }
+                            trazoEnCurso = emptyList()
+                        },
+                        onDragCancel = { trazoEnCurso = emptyList() }
+                    )
                 }
             }
     ) {
