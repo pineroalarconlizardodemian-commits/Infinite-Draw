@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pineroalarconlizardodemian.infinitedraw.data.HojaRepository
@@ -25,7 +26,6 @@ fun LienzoScreen(
 ) {
     val hojaInicial = remember { repo.cargar(hojaId) ?: Hoja(id = hojaId) }
     
-    // Estados para los trazos y el historial (Deshacer/Rehacer)
     var trazos by remember { mutableStateOf(hojaInicial.trazos) }
     var historialDeshacer by remember { mutableStateOf(listOf<List<Trazo>>()) }
     var historialRehacer by remember { mutableStateOf(listOf<List<Trazo>>()) }
@@ -36,8 +36,6 @@ fun LienzoScreen(
     
     var modoMano by remember { mutableStateOf(false) }
     var modoBorrador by remember { mutableStateOf(false) }
-
-    // Estado para mostrar el tutorial la primera vez
     var mostrarTutorial by remember { mutableStateOf(true) }
 
     fun guardarYSalir() {
@@ -45,10 +43,9 @@ fun LienzoScreen(
         onSalir()
     }
 
-    // Función para añadir un trazo nuevo guardando el historial
     fun agregarTrazo(nuevoTrazo: Trazo) {
         historialDeshacer = historialDeshacer + listOf(trazos)
-        historialRehacer = emptyList() // Al dibujar algo nuevo, se borra el rehacer
+        historialRehacer = emptyList()
         trazos = trazos + nuevoTrazo
     }
 
@@ -88,12 +85,12 @@ fun LienzoScreen(
                     }
                 },
                 actions = {
-                    // Botón Lápiz / Mano con tutorial integrado
+                    // Contenedor relativo para el botón y su flechita
                     Box {
                         IconButton(onClick = { 
                             modoMano = !modoMano 
                             if (modoMano) modoBorrador = false
-                            mostrarTutorial = false // Al tocarlo, el tutorial desaparece
+                            mostrarTutorial = false 
                         }) {
                             Icon(
                                 imageVector = if (modoMano) Icons.Default.PanTool else Icons.Default.Edit,
@@ -102,25 +99,39 @@ fun LienzoScreen(
                             )
                         }
                         
-                        // Tutorial flotante
+                        // Tutorial flotante más pequeño y con flechita
                         if (mostrarTutorial) {
                             Card(
                                 modifier = Modifier
                                     .padding(top = 48.dp, end = 8.dp)
-                                    .width(200.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface)
+                                    .width(140.dp), // Más angosto
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
+                                shape = RoundedCornerShape(8.dp)
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    horizontalAlignment = Alignment.End
+                                ) {
+                                    // Flechita apuntando hacia arriba
                                     Text(
-                                        "💡 Toca el lápiz para activar el modo Mano. Arrastra con un dedo para moverte y usa dos dedos para hacer zoom.",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.inverseOnSurface
+                                        text = "⬆️",
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    )
+                                    Text(
+                                        "Lápiz: dibujar. Mano: mover y zoom.",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                                        textAlign = TextAlign.End,
+                                        lineHeight = 12.sp
                                     )
                                     TextButton(
                                         onClick = { mostrarTutorial = false },
-                                        modifier = Modifier.align(Alignment.End)
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.height(24.dp)
                                     ) {
-                                        Text("Entendido", fontSize = 11.sp)
+                                        Text("Entendido", fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -139,7 +150,7 @@ fun LienzoScreen(
                 modoMano = modoMano
             )
 
-            // Botones de acción (Deshacer, Rehacer, Borrar Todo) flotando arriba a la derecha
+            // Botones flotantes (Deshacer, Rehacer, Borrar Todo)
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
