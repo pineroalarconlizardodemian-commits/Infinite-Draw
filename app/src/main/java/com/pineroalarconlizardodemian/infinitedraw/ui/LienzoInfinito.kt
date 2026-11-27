@@ -31,29 +31,25 @@ fun LienzoInfinito(
     Canvas(
         modifier = Modifier
             .fillMaxSize()
-            // 1. Zoom y arrastre SIEMPRE con dos dedos
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     scale = (scale * zoom).coerceIn(0.05f, 100f)
                     offset += pan
                 }
             }
-            // 2. Dibujo o movimiento con UN dedo
             .pointerInput(colorActual, grosorActual, modoMano) {
                 if (modoMano) {
-                    // MODO MANO: Mover la hoja con un dedo
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         offset += dragAmount
                     }
                 } else {
-                    // MODO LÁPIZ: Dibujar con un dedo
                     detectDragGestures(
                         onDragStart = { pos ->
                             trazoEnCurso = listOf(pantallaAMundo(pos, offset, scale))
                         },
                         onDrag = { change, _ ->
-                            change.consume() // Evita que la hoja se mueva mientras dibuja
+                            change.consume()
                             trazoEnCurso = trazoEnCurso + pantallaAMundo(change.position, offset, scale)
                         },
                         onDragEnd = {
