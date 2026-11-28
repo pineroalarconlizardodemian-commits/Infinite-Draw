@@ -22,11 +22,26 @@ fun LienzoInfinito(
     onNuevoTrazo: (Trazo) -> Unit,
     colorActual: Int,
     grosorActual: Float,
-    modoMano: Boolean
+    modoMano: Boolean,
+    zoomStep: Float,            // <-- NUEVO
+    onZoomConsumido: () -> Unit // <-- NUEVO
 ) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     var scale by remember { mutableStateOf(1f) }
     var trazoEnCurso by remember { mutableStateOf<List<Punto>>(emptyList()) }
+
+    // Reacciona cuando los botones cambian el valor de zoomStep
+    LaunchedEffect(zoomStep) {
+        if (zoomStep != 1f) {
+            // Hacemos zoom en el centro de la pantalla
+            val centroX = size.width / 2f
+            val centroY = size.height / 2f
+            // El offset se ajusta para que el zoom sea hacia el centro
+            offset = offset * zoomStep // Ajusta la posición
+            scale = (scale * zoomStep).coerceIn(0.05f, 100f)
+            onZoomConsumido()
+        }
+    }
 
     Canvas(
         modifier = Modifier
