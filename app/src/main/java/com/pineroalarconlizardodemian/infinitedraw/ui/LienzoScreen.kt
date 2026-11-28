@@ -1,7 +1,8 @@
 package com.pineroalarconlizardodemian.infinitedraw.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -11,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,20 +41,21 @@ fun LienzoScreen(
     var modoBorrador by remember { mutableStateOf(false) }
     var mostrarTutorial by remember { mutableStateOf(true) }
 
-    // --- NUEVO: Variables para controlar el zoom desde los botones ---
+    // Variables para el control de zoom
     var zoomStep by remember { mutableStateOf(1f) }
-    var botonPresionado by remember { mutableStateOf<Int?>(null) } // 1 = zoomIn, -1 = zoomOut
+    var botonPresionado by remember { mutableStateOf(0) } // 1 = zoomIn, -1 = zoomOut, 0 = nada
 
-    // Este efecto hace que, si mantienes presionado, el zoom se repita
+    // --- Lógica corregida para mantener presionado ---
     LaunchedEffect(botonPresionado) {
-        if (botonPresionado != null) {
-            // Hacemos el primer cambio rápido
+        if (botonPresionado != 0) {
+            // Primer paso: rápido para respuesta inmediata
             zoomStep = if (botonPresionado == 1) 1.2f else 0.8f
+            delay(300) // Pausa inicial
             
-            // Luego esperamos y si sigue presionado, se acelera
+            // Si sigue presionado, empezamos a acelerar
             while (true) {
-                delay(100) // Espera entre pasos (más bajo = más rápido)
                 zoomStep = if (botonPresionado == 1) 1.05f else 0.95f
+                delay(50) // Los siguientes pasos son más rápidos
             }
         }
     }
@@ -123,7 +124,6 @@ fun LienzoScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             
-            // Mandamos el zoomStep al lienzo
             LienzoInfinito(
                 trazos = trazos,
                 onNuevoTrazo = { agregarTrazo(it) },
@@ -131,10 +131,10 @@ fun LienzoScreen(
                 grosorActual = if (modoBorrador) grosorBorrador else grosorLapiz,
                 modoMano = modoMano,
                 zoomStep = zoomStep,
-                onZoomConsumido = { zoomStep = 1f } // Se reinicia después de aplicarse
+                onZoomConsumido = { zoomStep = 1f }
             )
 
-            // --- NUEVO: Botones de Zoom (+ y -) a la izquierda ---
+            // --- BOTONES DE ZOOM CORREGIDOS ---
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -142,42 +142,42 @@ fun LienzoScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Botón de alejar (-)
+                val interactionMinus = remember { MutableInteractionSource() }
+                val isPressedMinus by interactionMinus.collectIsPressedAsState()
+                
+                LaunchedEffect(isPressedMinus) {
+                    if (isPressedMinus) {
+                        botonPresionado = -1
+                    } else {
+                        if (botonPresionado == -1) botonPresionado = 0
+                    }
+                }
+
                 FloatingActionButton(
-                    onClick = { /* Se maneja en el onPress */ },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onPress = {
-                                    botonPresionado = -1
-                                    zoomStep = 0.8f // Un paso inicial
-                                    tryAwaitRelease() // Espera a que sueltes el dedo
-                                    botonPresionado = null
-                                    zoomStep = 1f // Se reinicia
-                                }
-                            )
-                        },
+                    onClick = { /* Vacío, la acción la hace el presionar */ },
+                    modifier = Modifier.size(40.dp),
+                    interactionSource = interactionMinus,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
                 ) {
                     Text("-", fontSize = 20.sp, color = Color.Black)
                 }
 
                 // Botón de acercar (+)
+                val interactionPlus = remember { MutableInteractionSource() }
+                val isPressedPlus by interactionPlus.collectIsPressedAsState()
+
+                LaunchedEffect(isPressedPlus) {
+                    if (isPressedPlus) {
+                        botonPresionado = 1
+                    } else {
+                        if (botonPresionado == 1) botonPresionado = 0
+                    }
+                }
+
                 FloatingActionButton(
-                    onClick = { /* Se maneja en el onPress */ },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onPress = {
-                                    botonPresionado = 1
-                                    zoomStep = 1.2f // Un paso inicial
-                                    tryAwaitRelease()
-                                    botonPresionado = null
-                                    zoomStep = 1f
-                                }
-                            )
-                        },
+                    onClick = { /* Vacío, la acción la hace el presionar */ },
+                    modifier = Modifier.size(40.dp),
+                    interactionSource = interactionPlus,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
                 ) {
                     Text("+", fontSize = 20.sp, color = Color.Black)
@@ -204,7 +204,7 @@ fun LienzoScreen(
                 }
             }
 
-            // El tutorial (igual que antes)
+            // El tutorial
             if (mostrarTutorial) {
                 Card(
                     modifier = Modifier
