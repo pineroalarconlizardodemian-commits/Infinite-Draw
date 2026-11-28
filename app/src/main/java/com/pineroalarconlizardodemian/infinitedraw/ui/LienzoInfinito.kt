@@ -23,8 +23,8 @@ fun LienzoInfinito(
     colorActual: Int,
     grosorActual: Float,
     modoMano: Boolean,
-    zoomStep: Float,            // <-- NUEVO
-    onZoomConsumido: () -> Unit // <-- NUEVO
+    zoomStep: Float,
+    onZoomConsumido: () -> Unit
 ) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     var scale by remember { mutableStateOf(1f) }
@@ -33,12 +33,11 @@ fun LienzoInfinito(
     // Reacciona cuando los botones cambian el valor de zoomStep
     LaunchedEffect(zoomStep) {
         if (zoomStep != 1f) {
-            // Hacemos zoom en el centro de la pantalla
-            val centroX = size.width / 2f
-            val centroY = size.height / 2f
-            // El offset se ajusta para que el zoom sea hacia el centro
-            offset = offset * zoomStep // Ajusta la posición
-            scale = (scale * zoomStep).coerceIn(0.05f, 100f)
+            // Calculamos el zoom ajustando el offset proporcionalmente
+            // Esto hace que el zoom se centre en lo que estás viendo
+            val nuevoScale = (scale * zoomStep).coerceIn(0.05f, 100f)
+            offset = offset * (nuevoScale / scale)
+            scale = nuevoScale
             onZoomConsumido()
         }
     }
