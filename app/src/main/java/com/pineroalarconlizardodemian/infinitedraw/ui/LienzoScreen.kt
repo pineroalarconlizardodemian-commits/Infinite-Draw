@@ -1,6 +1,7 @@
 package com.pineroalarconlizardodemian.infinitedraw.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -10,12 +11,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pineroalarconlizardodemian.infinitedraw.data.HojaRepository
 import com.pineroalarconlizardodemian.infinitedraw.model.Hoja
 import com.pineroalarconlizardodemian.infinitedraw.model.Trazo
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +40,24 @@ fun LienzoScreen(
     var modoMano by remember { mutableStateOf(false) }
     var modoBorrador by remember { mutableStateOf(false) }
     var mostrarTutorial by remember { mutableStateOf(true) }
+
+    // --- NUEVO: Variables para controlar el zoom desde los botones ---
+    var zoomStep by remember { mutableStateOf(1f) }
+    var botonPresionado by remember { mutableStateOf<Int?>(null) } // 1 = zoomIn, -1 = zoomOut
+
+    // Este efecto hace que, si mantienes presionado, el zoom se repita
+    LaunchedEffect(botonPresionado) {
+        if (botonPresionado != null) {
+            // Hacemos el primer cambio rápido
+            zoomStep = if (botonPresionado == 1) 1.2f else 0.8f
+            
+            // Luego esperamos y si sigue presionado, se acelera
+            while (true) {
+                delay(100) // Espera entre pasos (más bajo = más rápido)
+                zoomStep = if (botonPresionado == 1) 1.05f else 0.95f
+            }
+        }
+    }
 
     fun guardarYSalir() {
         repo.guardar(hojaInicial.copy(trazos = trazos))
@@ -85,7 +106,6 @@ fun LienzoScreen(
                     }
                 },
                 actions = {
-                    // Solo dejamos el botón del lápiz/mano limpio aquí
                     IconButton(onClick = { 
                         modoMano = !modoMano 
                         if (modoMano) modoBorrador = false
@@ -102,19 +122,73 @@ fun LienzoScreen(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            
+            // Mandamos el zoomStep al lienzo
             LienzoInfinito(
                 trazos = trazos,
                 onNuevoTrazo = { agregarTrazo(it) },
                 colorActual = if (modoBorrador) 0xFFFFFFFF.toInt() else colorActual,
                 grosorActual = if (modoBorrador) grosorBorrador else grosorLapiz,
-                modoMano = modoMano
+                modoMano = modoMano,
+                zoomStep = zoomStep,
+                onZoomConsumido = { zoomStep = 1f } // Se reinicia después de aplicarse
             )
 
-            // Botones flotantes (Deshacer, Rehacer, Borrar Todo)
+            // --- NUEVO: Botones de Zoom (+ y -) a la izquierda ---
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Botón de alejar (-)
+                FloatingActionButton(
+                    onClick = { /* Se maneja en el onPress */ },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = {
+                                    botonPresionado = -1
+                                    zoomStep = 0.8f // Un paso inicial
+                                    tryAwaitRelease() // Espera a que sueltes el dedo
+                                    botonPresionado = null
+                                    zoomStep = 1f // Se reinicia
+                                }
+                            )
+                        },
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                ) {
+                    Text("-", fontSize = 20.sp, color = Color.Black)
+                }
+
+                // Botón de acercar (+)
+                FloatingActionButton(
+                    onClick = { /* Se maneja en el onPress */ },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = {
+                                    botonPresionado = 1
+                                    zoomStep = 1.2f // Un paso inicial
+                                    tryAwaitRelease()
+                                    botonPresionado = null
+                                    zoomStep = 1f
+                                }
+                            )
+                        },
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                ) {
+                    Text("+", fontSize = 20.sp, color = Color.Black)
+                }
+            }
+
+            // Botones superiores (Deshacer, Rehacer, Borrar Todo)
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 16.dp, end = 16.dp) // Los subimos un poquito
+                    .padding(top = 16.dp, end = 16.dp)
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(50))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -130,12 +204,11 @@ fun LienzoScreen(
                 }
             }
 
-            // EL TUTORIAL AHORA FLOTA AQUÍ, ABAJO DE LOS BOTONES
+            // El tutorial (igual que antes)
             if (mostrarTutorial) {
                 Card(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        // El padding top de 80.dp lo empuja justo debajo de la barra de botones
                         .padding(top = 80.dp, end = 16.dp) 
                         .width(160.dp), 
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
@@ -143,26 +216,11 @@ fun LienzoScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
-                        horizontalAlignment = Alignment.End // Alineado a la derecha para que la flecha apunte al lápiz
+                        horizontalAlignment = Alignment.End
                     ) {
-                        Text(
-                            text = "↗️",
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                        Text(
-                            "Lápiz: dibujar.\nMano: mover y zoom.",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                            textAlign = TextAlign.End,
-                            lineHeight = 14.sp
-                        )
-                        TextButton(
-                            onClick = { mostrarTutorial = false },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(24.dp)
-                        ) {
+                        Text("↗️", fontSize = 16.sp, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(end = 4.dp))
+                        Text("Lápiz: dibujar.\nMano: mover y zoom.", fontSize = 11.sp, color = MaterialTheme.colorScheme.inverseOnSurface, textAlign = TextAlign.End, lineHeight = 14.sp)
+                        TextButton(onClick = { mostrarTutorial = false }, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(24.dp)) {
                             Text("Entendido", fontSize = 10.sp)
                         }
                     }
@@ -192,37 +250,19 @@ fun LienzoScreen(
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Borrador",
-                            modifier = Modifier.size(16.dp),
-                            tint = if (modoBorrador) Color.White else Color.Black
-                        )
+                        Icon(Icons.Default.Delete, contentDescription = "Borrador", modifier = Modifier.size(16.dp), tint = if (modoBorrador) Color.White else Color.Black)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Borrador",
-                            color = if (modoBorrador) Color.White else Color.Black,
-                            fontSize = 12.sp
-                        )
+                        Text("Borrador", color = if (modoBorrador) Color.White else Color.Black, fontSize = 12.sp)
                     }
 
                     RuedaColor(
                         colorActual = if (modoBorrador) 0xFFFFFFFF.toInt() else colorActual,
-                        onColor = { 
-                            colorActual = it
-                            modoBorrador = false 
-                        }
+                        onColor = { colorActual = it; modoBorrador = false }
                     )
                 }
 
                 if (!modoBorrador) {
-                    HexColorField(
-                        colorActual = colorActual,
-                        onColor = { 
-                            colorActual = it
-                            modoBorrador = false
-                        }
-                    )
+                    HexColorField(colorActual = colorActual, onColor = { colorActual = it; modoBorrador = false })
                 } else {
                     Spacer(modifier = Modifier.width(130.dp))
                 }
@@ -231,14 +271,11 @@ fun LienzoScreen(
                     val valorActual = if (modoBorrador) grosorBorrador else grosorLapiz
                     Text(
                         text = if (modoBorrador) "Grosor borrador: ${valorActual.toInt()}" else "Grosor: ${valorActual.toInt()}", 
-                        color = Color.Gray, 
-                        fontSize = 12.sp
+                        color = Color.Gray, fontSize = 12.sp
                     )
                     Slider(
                         value = valorActual,
-                        onValueChange = { 
-                            if (modoBorrador) grosorBorrador = it else grosorLapiz = it 
-                        },
+                        onValueChange = { if (modoBorrador) grosorBorrador = it else grosorLapiz = it },
                         valueRange = 1f..100f,
                         modifier = Modifier.width(140.dp)
                     )
